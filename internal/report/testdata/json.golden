@@ -1,0 +1,190 @@
+{
+  "generatedAt": "2026-12-01T12:00:00Z",
+  "window": {
+    "start": "2026-11-24T12:00:00Z",
+    "end": "2026-12-01T12:00:00Z",
+    "lookback": "1w",
+    "step": "5m",
+    "rateWindow": "5m"
+  },
+  "policy": {
+    "cpuPercentile": 95,
+    "memoryPercentile": 100,
+    "cpuHeadroomPct": 15,
+    "memoryHeadroomPct": 20,
+    "minCpu": "10m",
+    "minMemory": "32Mi",
+    "tolerancePct": 10,
+    "cpuLimit": "unset",
+    "memoryLimit": "request",
+    "minData": "1d"
+  },
+  "pricing": {
+    "vcpuHour": 0.03,
+    "gibHour": 0.004,
+    "hoursPerMonth": 730,
+    "currency": "USD",
+    "note": "Estimate only: (requests x replicas) priced per vCPU-hour and GiB-hour. Real bills depend on node shapes, bin-packing, discounts and idle capacity."
+  },
+  "summary": {
+    "workloads": 2,
+    "containers": 3,
+    "resize": 1,
+    "ok": 1,
+    "insufficientData": 1,
+    "noData": 0,
+    "currentMonthlyCostEstimate": 40.88,
+    "recommendedMonthlyCostEstimate": 12.23,
+    "monthlySavingEstimate": 28.65
+  },
+  "workloads": [
+    {
+      "kind": "Deployment",
+      "namespace": "shop",
+      "name": "web",
+      "replicas": 3,
+      "hpa": "web",
+      "containers": [
+        {
+          "name": "app",
+          "status": "resize",
+          "confidence": "high",
+          "coveragePct": 100,
+          "dataSpan": "1w",
+          "samples": 12000,
+          "observed": {
+            "cpuMillicores": 98.2,
+            "memoryBytes": 103809024
+          },
+          "current": {
+            "requests": {
+              "cpu": "500m",
+              "memory": "512Mi",
+              "cpuMillicores": 500,
+              "memoryBytes": 536870912
+            },
+            "limits": {
+              "cpu": "2",
+              "memory": "1Gi",
+              "cpuMillicores": 2000,
+              "memoryBytes": 1073741824
+            }
+          },
+          "recommended": {
+            "requests": {
+              "cpu": "115m",
+              "memory": "120Mi",
+              "cpuMillicores": 115,
+              "memoryBytes": 125829120
+            },
+            "limits": {
+              "memory": "120Mi",
+              "cpuMillicores": 0,
+              "memoryBytes": 125829120
+            }
+          },
+          "overProvisionPct": {
+            "cpu": 77,
+            "memory": 76.6
+          },
+          "monthlySavingEstimate": 28.65,
+          "notes": [
+            "remove cpu limit",
+            "HPA web targets this workload: changing the CPU request changes utilisation-based scaling"
+          ]
+        },
+        {
+          "name": "proxy",
+          "status": "ok",
+          "confidence": "medium",
+          "coveragePct": 60,
+          "dataSpan": "4d4h",
+          "samples": 4000,
+          "observed": {
+            "cpuMillicores": 80,
+            "memoryBytes": 52428800
+          },
+          "current": {
+            "requests": {
+              "cpu": "100m",
+              "memory": "64Mi",
+              "cpuMillicores": 100,
+              "memoryBytes": 67108864
+            },
+            "limits": {
+              "memory": "64Mi",
+              "cpuMillicores": 0,
+              "memoryBytes": 67108864
+            }
+          },
+          "recommended": {
+            "requests": {
+              "cpu": "100m",
+              "memory": "64Mi",
+              "cpuMillicores": 100,
+              "memoryBytes": 67108864
+            },
+            "limits": {
+              "memory": "64Mi",
+              "cpuMillicores": 0,
+              "memoryBytes": 67108864
+            }
+          },
+          "overProvisionPct": {
+            "cpu": 0,
+            "memory": 0
+          },
+          "monthlySavingEstimate": 0
+        }
+      ]
+    },
+    {
+      "kind": "StatefulSet",
+      "namespace": "shop",
+      "name": "db",
+      "replicas": 1,
+      "containers": [
+        {
+          "name": "postgres",
+          "status": "insufficient-data",
+          "confidence": "none",
+          "coveragePct": 5,
+          "dataSpan": "2h",
+          "samples": 48,
+          "current": {
+            "requests": {
+              "cpu": "2",
+              "memory": "4Gi",
+              "cpuMillicores": 2000,
+              "memoryBytes": 4294967296
+            },
+            "limits": {
+              "cpuMillicores": 0,
+              "memoryBytes": 0
+            }
+          },
+          "recommended": {
+            "requests": {
+              "cpu": "2",
+              "memory": "4Gi",
+              "cpuMillicores": 2000,
+              "memoryBytes": 4294967296
+            },
+            "limits": {
+              "cpuMillicores": 0,
+              "memoryBytes": 0
+            }
+          },
+          "overProvisionPct": {
+            "cpu": null,
+            "memory": null
+          },
+          "monthlySavingEstimate": 0,
+          "notes": [
+            "only 2h0m0s of data, need 24h0m0s"
+          ]
+        }
+      ]
+    }
+  ]
+}

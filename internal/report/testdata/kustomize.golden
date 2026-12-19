@@ -1,0 +1,19 @@
+# kube-rightsizer: shop/deployment/web, estimated saving 28.65 USD/month (estimate)
+# app: confidence high, observed cpu p95 98.2m, memory peak 99.0Mi
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: shop
+spec:
+  template:
+    spec:
+      containers:
+      - name: app
+        resources:
+          limits:
+            cpu: null
+            memory: 120Mi
+          requests:
+            cpu: 115m
+            memory: 120Mi

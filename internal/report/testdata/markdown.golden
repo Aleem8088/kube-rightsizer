@@ -1,0 +1,23 @@
+### kube-rightsizer report
+
+Window: last 1w at 5m resolution, ending 2026-12-01 12:00 UTC. Policy: CPU p95 + 15%, memory peak + 20%, floors 10m CPU / 32Mi memory.
+
+| Workload | Container | Replicas | CPU request | CPU limit | Memory request | Memory limit | Confidence | Est. saving / month (USD) |
+|---|---|--:|---|---|---|---|---|--:|
+| `shop/deployment/web` | app | 3 | 500m → 115m | 2 → - | 512Mi → 120Mi | 1Gi → 120Mi | high | 28.65 |
+
+**Estimated saving: 28.65 USD / month** (requests cost 40.88 → 12.23).
+
+<details><summary>2 container(s) without a change</summary>
+
+- `shop/deployment/web` proxy (ok)
+- `shop/statefulset/db` postgres (insufficient-data: only 2h0m0s of data, need 24h0m0s)
+
+</details>
+
+Notes:
+
+- `shop/deployment/web` app: remove cpu limit
+- `shop/deployment/web` app: HPA web targets this workload: changing the CPU request changes utilisation-based scaling
+
+> Estimate only: (requests x replicas) priced per vCPU-hour and GiB-hour. Real bills depend on node shapes, bin-packing, discounts and idle capacity. Prices used: 0.03 USD/vCPU-hour, 0.004 USD/GiB-hour, 730 hours/month.

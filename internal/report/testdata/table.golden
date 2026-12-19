@@ -1,0 +1,13 @@
+NAMESPACE  WORKLOAD        CONTAINER  REPLICAS  CPU REQ       CPU LIM  MEM REQ         MEM LIM       CONFIDENCE  EST. SAVING/MO  STATUS
+shop       deployment/web  app        3         500m -> 115m  2 -> -   512Mi -> 120Mi  1Gi -> 120Mi  high        28.65           resize
+shop       deployment/web  proxy      3         100m          -        64Mi            64Mi          medium      0.00            ok
+shop       statefulset/db  postgres   1         2             -        4Gi             -             none        -               insufficient-data
+
+2 workloads, 3 containers: 1 resize, 1 ok, 1 insufficient-data, 0 no-data
+Estimated monthly cost of requests: 40.88 -> 12.23 USD (saving 28.65 USD)
+Prices: 0.03 USD/vCPU-hour, 0.004 USD/GiB-hour, 730 hours/month. Estimate only: (requests x replicas) priced per vCPU-hour and GiB-hour. Real bills depend on node shapes, bin-packing, discounts and idle capacity.
+
+Notes:
+  shop/deployment/web app: remove cpu limit
+  shop/deployment/web app: HPA web targets this workload: changing the CPU request changes utilisation-based scaling
+  shop/statefulset/db postgres: only 2h0m0s of data, need 24h0m0s
