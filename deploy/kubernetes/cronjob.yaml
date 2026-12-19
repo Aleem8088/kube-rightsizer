@@ -1,0 +1,44 @@
+# Weekly report written to the job's logs as Markdown. Adjust the Prometheus
+# URL and prices for your cluster. If Prometheus needs a token, mount it from a
+# Secret and pass --prometheus-token-file.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: kube-rightsizer
+  namespace: kube-rightsizer
+spec:
+  schedule: "0 6 * * 1"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 600
+      template:
+        spec:
+          serviceAccountName: kube-rightsizer
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: kube-rightsizer
+              image: ghcr.io/aleem8088/kube-rightsizer:v0.1.0
+              args:
+                - --in-cluster
+                - --prometheus-url=http://prometheus-operated.monitoring.svc:9090
+                - --lookback=7d
+                - --output=markdown
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]

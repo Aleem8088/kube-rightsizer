@@ -1,0 +1,12 @@
+/bin/
+/dist/
+/.tools/
+/.venv/
+coverage.out
+*.test
+*.exe
+*.kubeconfig
+/test/e2e/out/
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,30 @@
+# Overlay on deploy/kubernetes for the kind test: use the locally built image
+# (loaded with `kind load docker-image`) and a short window that fits the few
+# minutes of data the test cluster has.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../deploy/kubernetes
+images:
+  - name: ghcr.io/aleem8088/kube-rightsizer
+    newName: kube-rightsizer
+    newTag: dev
+patches:
+  - target:
+      kind: CronJob
+      name: kube-rightsizer
+    patch: |-
+      - op: replace
+        path: /spec/jobTemplate/spec/template/spec/containers/0/args
+        value:
+          - --in-cluster
+          - --prometheus-url=http://prometheus.monitoring.svc:9090
+          - --namespace=demo
+          - --lookback=6m
+          - --step=15s
+          - --rate-window=1m
+          - --min-data=4m
+          - --output=markdown
+      - op: add
+        path: /spec/jobTemplate/spec/template/spec/containers/0/imagePullPolicy
+        value: Never

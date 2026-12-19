@@ -1,0 +1,79 @@
+# yaml-language-server: $schema=https://goreleaser.com/static/schema.json
+version: 2
+
+project_name: kube-rightsizer
+
+before:
+  hooks:
+    - go mod tidy -diff
+
+builds:
+  - id: kube-rightsizer
+    main: ./cmd/kube-rightsizer
+    binary: kube-rightsizer
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+
+archives:
+  - id: default
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+dockers_v2:
+  - id: image
+    ids: [kube-rightsizer]
+    dockerfile: goreleaser.Dockerfile
+    images:
+      - "ghcr.io/aleem8088/kube-rightsizer"
+    tags:
+      - "v{{ .Version }}"
+      - "{{ if not .Prerelease }}latest{{ end }}"
+    platforms:
+      - linux/amd64
+      - linux/arm64
+    labels:
+      "org.opencontainers.image.title": "{{ .ProjectName }}"
+      "org.opencontainers.image.source": "https://github.com/Aleem8088/kube-rightsizer"
+      "org.opencontainers.image.version": "{{ .Version }}"
+      "org.opencontainers.image.revision": "{{ .FullCommit }}"
+      "org.opencontainers.image.licenses": "MIT"
+    annotations:
+      "index,manifest:org.opencontainers.image.description": "Right-size Kubernetes requests and limits from Prometheus usage"
+      "index,manifest:org.opencontainers.image.source": "https://github.com/Aleem8088/kube-rightsizer"
+      "index,manifest:org.opencontainers.image.revision": "{{ .FullCommit }}"
+      "index,manifest:org.opencontainers.image.licenses": "MIT"
+
+changelog:
+  use: github
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^ci:"
+
+release:
+  github:
+    owner: Aleem8088
+    name: kube-rightsizer
+  footer: |
+    Container image: `ghcr.io/aleem8088/kube-rightsizer:v{{ .Version }}` (linux/amd64, linux/arm64, distroless, non-root).
