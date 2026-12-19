@@ -56,11 +56,13 @@ dockers_v2:
       "org.opencontainers.image.version": "{{ .Version }}"
       "org.opencontainers.image.revision": "{{ .FullCommit }}"
       "org.opencontainers.image.licenses": "MIT"
+    # Scoped to the per-platform manifests: snapshot builds export single-platform
+    # images, which cannot carry index annotations.
     annotations:
-      "index,manifest:org.opencontainers.image.description": "Right-size Kubernetes requests and limits from Prometheus usage"
-      "index,manifest:org.opencontainers.image.source": "https://github.com/Aleem8088/kube-rightsizer"
-      "index,manifest:org.opencontainers.image.revision": "{{ .FullCommit }}"
-      "index,manifest:org.opencontainers.image.licenses": "MIT"
+      "manifest:org.opencontainers.image.description": "Right-size Kubernetes requests and limits from Prometheus usage"
+      "manifest:org.opencontainers.image.source": "https://github.com/Aleem8088/kube-rightsizer"
+      "manifest:org.opencontainers.image.revision": "{{ .FullCommit }}"
+      "manifest:org.opencontainers.image.licenses": "MIT"
 
 changelog:
   use: github
