@@ -14,6 +14,11 @@ run against a kind cluster with sample workloads, not against a production
 fleet, so treat the defaults as a reasonable starting point rather than
 battle-tested truth.
 
+![How kube-rightsizer works: animated data flow](docs/img/how-it-works.svg)
+
+Read the full write-up in [docs/blog.md](docs/blog.md). A GIF of the same
+diagram for sharing is at [docs/img/how-it-works.gif](docs/img/how-it-works.gif).
+
 ## The problem
 
 Requests are what the scheduler reserves, so they are what you pay for.

@@ -1,0 +1,452 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 960" width="1200" height="960" font-family="-apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+  <title>How kube-rightsizer works: animated data flow</title>
+  <desc>Animated diagram of one kube-rightsizer run, repeating every 16 seconds. Step 1: the CLI lists Deployments, StatefulSets, DaemonSets, ReplicaSets and HPAs from the Kubernetes API with a read-only role. Step 2: it runs two Prometheus range queries per namespace for cAdvisor CPU usage and memory working set; Prometheus scrapes these from the kubelet. Step 3: it matches each pod name to its workload and pools the samples of all replicas per container. Step 4: it computes the recommendation in a fixed order: percentile, headroom, floor, round up, tolerance band. In the sample kind run the overprovisioned-api CPU request shrinks from 500m to 25m and memory from 256Mi to 32Mi. Step 5: it grades confidence from data coverage: high from 75 percent, medium from 40 percent, low below. Step 6: it estimates the monthly cost of requests times replicas; the sample run saves an estimated 28.58 USD a month at placeholder prices. Step 7: it renders a table, JSON, Markdown, kustomize patches or kubectl commands. Step 8: the CI gate exits 3 when a request is over-provisioned beyond --fail-over-pct (50 percent in the sample: 5 breaches) and exits 0 otherwise (99.9 percent in the sample).</desc>
+  <defs>
+    <style>
+      .bg{fill:#ffffff}
+      .title{font-size:34px;font-weight:800;fill:#111827}
+      .accent{fill:#dc2626}
+      .subtitle{font-size:15px;fill:#4b5563}
+      .card{fill:#ffffff;stroke-width:2}
+      .ct{font-size:14px;font-weight:700;fill:#ffffff}
+      .ch{font-size:11px;fill:#ffffff;opacity:.9}
+      .tx{font-size:11.5px;fill:#374151}
+      .tb{font-size:11.5px;fill:#111827;font-weight:700}
+      .sm{font-size:11px;fill:#6b7280}
+      .zone{font-size:11px;font-weight:700;fill:#64748b;letter-spacing:.6px}
+      .lbl{font-size:11px;fill:#374151;font-weight:600}
+      .chip{font-size:11px;font-weight:600;fill:#7f1d1d;text-anchor:middle}
+      .rd{fill:none;stroke:#dc2626;stroke-width:2.2;stroke-dasharray:7 5;animation:dash 1s linear infinite}
+      .in{fill:none;stroke:#374151;stroke-width:2;stroke-dasharray:4 4;animation:dash 1.4s linear infinite}
+      .out{fill:none;stroke:#2563eb;stroke-width:2.2;stroke-dasharray:7 5;animation:dash 1s linear infinite}
+      .ok{fill:none;stroke:#16a34a;stroke-width:2.2;stroke-dasharray:7 5;animation:dash 1s linear infinite}
+      .bad{fill:none;stroke:#ea580c;stroke-width:2.2;stroke-dasharray:7 5;animation:dash 1s linear infinite}
+      .scr{fill:none;stroke:#9ca3af;stroke-width:1.6;stroke-dasharray:2 4;animation:dash 1.6s linear infinite}
+      @keyframes dash{to{stroke-dashoffset:-24}}
+      .badge{fill:#dc2626}
+      .badge-t{font-size:13px;font-weight:800;fill:#fff;text-anchor:middle;dominant-baseline:central}
+      .tl-t{font-size:11px;fill:#374151;text-anchor:middle}
+      .legend{font-size:12px;fill:#374151}
+      .foot{font-size:11px;fill:#6b7280}
+      .ico{fill:none;stroke:#ffffff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+    </style>
+    <marker id="aRd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker>
+    <marker id="aIn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#374151"/></marker>
+    <marker id="aOut" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/></marker>
+    <marker id="aOk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker>
+    <marker id="aBad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ea580c"/></marker>
+    <marker id="aScr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9ca3af"/></marker>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000" flood-opacity="0.12"/></filter>
+    <radialGradient id="gRd"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#ef4444"/><stop offset="1" stop-color="#ef4444" stop-opacity="0"/></radialGradient>
+    <radialGradient id="gIn"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#374151"/><stop offset="1" stop-color="#374151" stop-opacity="0"/></radialGradient>
+    <radialGradient id="gOut"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#3b82f6"/><stop offset="1" stop-color="#3b82f6" stop-opacity="0"/></radialGradient>
+    <radialGradient id="gOk"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#22c55e"/><stop offset="1" stop-color="#22c55e" stop-opacity="0"/></radialGradient>
+    <radialGradient id="gBad"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#f97316"/><stop offset="1" stop-color="#f97316" stop-opacity="0"/></radialGradient>
+  </defs>
+
+  <rect class="bg" width="1200" height="960"/>
+
+  <!-- Header -->
+  <text x="36" y="58" class="title">How <tspan class="accent">kube-rightsizer</tspan> works</text>
+  <text x="36" y="86" class="subtitle">Reads cAdvisor usage from Prometheus, compares it with every workload's requests, and recommends right-sized values with an estimated saving.</text>
+  <text x="1164" y="58" class="foot" text-anchor="end">github.com/Aleem8088/kube-rightsizer</text>
+
+  <!-- Zones -->
+  <rect x="24" y="118" width="242" height="505" rx="14" fill="#f0f9ff" stroke="#e0f2fe"/>
+  <text x="38" y="140" class="zone">KUBERNETES CLUSTER</text>
+  <rect x="346" y="118" width="830" height="688" rx="14" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="360" y="140" class="zone">KUBE-RIGHTSIZER · ONE READ-ONLY CLI RUN (GO)</text>
+  <rect x="24" y="648" width="242" height="158" rx="14" fill="#f9fafb" stroke="#e5e7eb"/>
+  <text x="38" y="670" class="zone">CI PIPELINE</text>
+
+  <!-- ============ Cluster cards ============ -->
+  <g filter="url(#shadow)">
+    <rect class="card" x="36" y="155" width="218" height="110" rx="12" stroke="#0ea5e9"/>
+    <rect x="36" y="155" width="218" height="30" rx="12" fill="#0ea5e9"/><rect x="36" y="171" width="218" height="14" fill="#0ea5e9"/>
+  </g>
+  <g transform="translate(46,162)" class="ico"><rect x="1" y="1" width="14" height="4" rx="1"/><rect x="1" y="7" width="14" height="4" rx="1"/><rect x="1" y="13" width="14" height="3" rx="1"/></g>
+  <text x="68" y="175" class="ct">Kubernetes API</text>
+  <text x="48" y="207" class="tx">Deployments, StatefulSets,</text>
+  <text x="48" y="224" class="tx">DaemonSets, ReplicaSets, HPAs</text>
+  <text x="48" y="250" class="sm">read-only ClusterRole: list only</text>
+
+  <g filter="url(#shadow)">
+    <rect class="card" x="36" y="320" width="218" height="100" rx="12" stroke="#f59e0b"/>
+    <rect x="36" y="320" width="218" height="30" rx="12" fill="#f59e0b"/><rect x="36" y="336" width="218" height="14" fill="#f59e0b"/>
+  </g>
+  <g transform="translate(46,327)" class="ico"><rect x="3" y="3" width="10" height="10" rx="1.5"/><path d="M6 0V3M10 0V3M6 13V16M10 13V16M0 6H3M0 10H3M13 6H16M13 10H16"/></g>
+  <text x="68" y="340" class="ct">kubelet / cAdvisor</text>
+  <text x="48" y="374" class="tx">CPU seconds and memory</text>
+  <text x="48" y="391" class="tx">working set per container</text>
+
+  <path class="scr" d="M145 420 V477" marker-end="url(#aScr)"/>
+  <text x="157" y="453" class="sm">scrape</text>
+
+  <g filter="url(#shadow)">
+    <rect class="card" x="36" y="480" width="218" height="120" rx="12" stroke="#f59e0b"/>
+    <rect x="36" y="480" width="218" height="30" rx="12" fill="#f59e0b"/><rect x="36" y="496" width="218" height="14" fill="#f59e0b"/>
+  </g>
+  <g transform="translate(46,487)" class="ico"><path d="M1 15H15"/><path d="M1 12L5 7L9 10L15 2"/></g>
+  <text x="68" y="500" class="ct">Prometheus</text>
+  <text x="48" y="532" class="tx">Keeps the usage history and</text>
+  <text x="48" y="549" class="tx">answers query_range calls</text>
+  <text x="48" y="580" class="sm">max 11,000 points per series</text>
+
+  <!-- ============ CLI cards ============ -->
+  <!-- Discover -->
+  <g filter="url(#shadow)">
+    <rect class="card" x="370" y="155" width="196" height="110" rx="12" stroke="#6366f1"/>
+    <rect x="370" y="155" width="196" height="30" rx="12" fill="#6366f1"/><rect x="370" y="171" width="196" height="14" fill="#6366f1"/>
+  </g>
+  <g transform="translate(380,162)" class="ico"><circle cx="6.5" cy="6.5" r="5"/><path d="M10.5 10.5L15 15"/></g>
+  <text x="402" y="175" class="ct">Discover</text>
+  <text x="382" y="207" class="tx">requests, limits, replicas,</text>
+  <text x="382" y="224" class="tx">pod-template-hash per RS</text>
+  <text x="382" y="241" class="tx">and which HPA targets it</text>
+
+  <!-- Match & pool -->
+  <g filter="url(#shadow)">
+    <rect class="card" x="370" y="315" width="196" height="110" rx="12" stroke="#6366f1"/>
+    <rect x="370" y="315" width="196" height="30" rx="12" fill="#6366f1"/><rect x="370" y="331" width="196" height="14" fill="#6366f1"/>
+  </g>
+  <g transform="translate(380,322)" class="ico"><path d="M1 2C7 2 7 8 15 8M1 14C7 14 7 8 15 8"/><path d="M12 5L15 8L12 11"/></g>
+  <text x="402" y="335" class="ct">Match &amp; pool</text>
+  <text x="382" y="367" class="tx">pod name to workload:</text>
+  <text x="382" y="384" class="tx">&lt;deploy&gt;-&lt;hash&gt;-xxxxx, &lt;sts&gt;-N</text>
+  <text x="382" y="401" class="tx">all replicas pooled per container</text>
+
+  <!-- Query -->
+  <g filter="url(#shadow)">
+    <rect class="card" x="370" y="480" width="196" height="120" rx="12" stroke="#6366f1"/>
+    <rect x="370" y="480" width="196" height="30" rx="12" fill="#6366f1"/><rect x="370" y="496" width="196" height="14" fill="#6366f1"/>
+  </g>
+  <g transform="translate(380,487)" class="ico"><path d="M1 2H15L10 8V14L6 15V8Z"/></g>
+  <text x="402" y="500" class="ct">Query usage</text>
+  <text x="382" y="532" class="tx">2 range queries / namespace</text>
+  <text x="382" y="549" class="tx">CPU: rate(...[5m])</text>
+  <text x="382" y="566" class="tx">memory: max_over_time(...)</text>
+  <text x="382" y="583" class="tx">max by (pod, container)</text>
+
+  <!-- Recommend (core) -->
+  <g filter="url(#shadow)">
+    <rect class="card" x="614" y="155" width="300" height="315" rx="12" stroke="#dc2626" stroke-width="3"/>
+    <rect x="614" y="155" width="300" height="30" rx="12" fill="#dc2626"/><rect x="614" y="171" width="300" height="14" fill="#dc2626"/>
+  </g>
+  <g transform="translate(624,162)" class="ico"><path d="M2 1V15M8 1V15M14 1V15"/><circle cx="2" cy="10" r="1.8"/><circle cx="8" cy="5" r="1.8"/><circle cx="14" cy="11" r="1.8"/></g>
+  <text x="646" y="175" class="ct">Recommend</text>
+  <text x="902" y="175" class="ch" text-anchor="end">pure maths, per container</text>
+
+  <text x="626" y="216" class="tb">CPU</text>
+  <text x="626" y="244" class="tb">Mem</text>
+  <g>
+    <rect x="660" y="202" width="42" height="21" rx="5" fill="#fef2f2" stroke="#fecaca"/>
+    <rect x="710" y="202" width="42" height="21" rx="5" fill="#fef2f2" stroke="#fecaca"/>
+    <rect x="760" y="202" width="42" height="21" rx="5" fill="#fef2f2" stroke="#fecaca"/>
+    <rect x="810" y="202" width="42" height="21" rx="5" fill="#fef2f2" stroke="#fecaca"/>
+    <rect x="860" y="202" width="42" height="21" rx="5" fill="#fef2f2" stroke="#fecaca"/>
+    <rect x="660" y="230" width="42" height="21" rx="5" fill="#fef2f2" stroke="#fecaca"/>
+    <rect x="710" y="230" width="42" height="21" rx="5" fill="#fef2f2" stroke="#fecaca"/>
+    <rect x="760" y="230" width="42" height="21" rx="5" fill="#fef2f2" stroke="#fecaca"/>
+    <rect x="810" y="230" width="42" height="21" rx="5" fill="#fef2f2" stroke="#fecaca"/>
+    <rect x="860" y="230" width="42" height="21" rx="5" fill="#fef2f2" stroke="#fecaca"/>
+  </g>
+  <!-- chip highlights: each column lights up in order during the maths -->
+  <g fill="none" stroke="#dc2626" stroke-width="2" opacity="0">
+    <rect x="660" y="202" width="42" height="21" rx="5"/><rect x="660" y="230" width="42" height="21" rx="5"/>
+    <animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.27"/>
+  </g>
+  <g fill="none" stroke="#dc2626" stroke-width="2" opacity="0">
+    <rect x="710" y="202" width="42" height="21" rx="5"/><rect x="710" y="230" width="42" height="21" rx="5"/>
+    <animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.29"/>
+  </g>
+  <g fill="none" stroke="#dc2626" stroke-width="2" opacity="0">
+    <rect x="760" y="202" width="42" height="21" rx="5"/><rect x="760" y="230" width="42" height="21" rx="5"/>
+    <animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.31"/>
+  </g>
+  <g fill="none" stroke="#dc2626" stroke-width="2" opacity="0">
+    <rect x="810" y="202" width="42" height="21" rx="5"/><rect x="810" y="230" width="42" height="21" rx="5"/>
+    <animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.33"/>
+  </g>
+  <g fill="none" stroke="#dc2626" stroke-width="2" opacity="0">
+    <rect x="860" y="202" width="42" height="21" rx="5"/><rect x="860" y="230" width="42" height="21" rx="5"/>
+    <animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.35"/>
+  </g>
+  <text x="681" y="216" class="chip">p95</text><text x="731" y="216" class="chip">+15%</text><text x="781" y="216" class="chip">≥10m</text><text x="831" y="216" class="chip">5m ↑</text><text x="881" y="216" class="chip">±10%</text>
+  <text x="681" y="244" class="chip">peak</text><text x="731" y="244" class="chip">+20%</text><text x="781" y="244" class="chip">≥32Mi</text><text x="831" y="244" class="chip">4Mi ↑</text><text x="881" y="244" class="chip">±10%</text>
+  <text x="626" y="268" class="sm">percentile → headroom → floor → round up → tolerance</text>
+  <line x1="626" y1="280" x2="902" y2="280" stroke="#f3f4f6" stroke-width="1.5"/>
+
+  <text x="626" y="299" class="tb">overprovisioned-api / api ×2</text>
+  <rect x="822" y="290" width="9" height="9" rx="2" fill="#fca5a5"/><text x="835" y="299" class="sm">req</text>
+  <rect x="862" y="290" width="9" height="9" rx="2" fill="#111827"/><text x="875" y="299" class="sm">used</text>
+
+  <!-- CPU bar -->
+  <text x="626" y="318" class="tx">CPU request</text>
+  <text x="902" y="318" class="tb" text-anchor="end" opacity="1">500m<animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="1;0" keyTimes="0;0.39"/></text>
+  <text x="902" y="318" class="tb" text-anchor="end" opacity="0" style="fill:#dc2626">500m → 25m<animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.39"/></text>
+  <rect x="626" y="324" width="276" height="14" rx="4" fill="#f3f4f6"/>
+  <rect x="626" y="324" width="276" height="14" rx="4" fill="#fca5a5">
+    <animate attributeName="width" dur="16s" repeatCount="indefinite" values="276;276;13.8;13.8" keyTimes="0;0.29;0.39;1"/>
+  </rect>
+  <rect x="626" y="324" width="10" height="14" rx="2" fill="#111827"/>
+  <text x="626" y="354" class="sm">p95 used 18.2m, +15%, round up to 5m: 25m</text>
+
+  <!-- Memory bar -->
+  <text x="626" y="378" class="tx">Memory request</text>
+  <text x="902" y="378" class="tb" text-anchor="end" opacity="1">256Mi<animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="1;0" keyTimes="0;0.39"/></text>
+  <text x="902" y="378" class="tb" text-anchor="end" opacity="0" style="fill:#dc2626">256Mi → 32Mi<animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.39"/></text>
+  <rect x="626" y="384" width="276" height="14" rx="4" fill="#f3f4f6"/>
+  <rect x="626" y="384" width="276" height="14" rx="4" fill="#fca5a5">
+    <animate attributeName="width" dur="16s" repeatCount="indefinite" values="276;276;34.5;34.5" keyTimes="0;0.29;0.39;1"/>
+  </rect>
+  <rect x="626" y="384" width="2.5" height="14" fill="#111827"/>
+  <text x="626" y="414" class="sm">peak 1.1Mi, +20% is under the floor: 32Mi</text>
+  <text x="626" y="440" style="font-size:12px;font-weight:700;fill:#dc2626">request −95.0% CPU, −87.5% memory</text>
+  <text x="626" y="458" class="sm">memory limit = request (512Mi → 32Mi)</text>
+
+  <!-- Confidence -->
+  <g filter="url(#shadow)">
+    <rect class="card" x="962" y="155" width="196" height="130" rx="12" stroke="#7c3aed"/>
+    <rect x="962" y="155" width="196" height="30" rx="12" fill="#7c3aed"/><rect x="962" y="171" width="196" height="14" fill="#7c3aed"/>
+  </g>
+  <g transform="translate(972,162)" class="ico"><path d="M8 1L14 3.5V8C14 11.5 11.5 14 8 15C4.5 14 2 11.5 2 8V3.5Z"/><path d="M5.5 8L7.4 10L10.8 6"/></g>
+  <text x="994" y="175" class="ct">Confidence</text>
+  <path d="M976 258 A36 36 0 0 1 1000.9 223.8" fill="none" stroke="#fca5a5" stroke-width="8"/>
+  <path d="M1000.9 223.8 A36 36 0 0 1 1037.5 232.5" fill="none" stroke="#fcd34d" stroke-width="8"/>
+  <path d="M1037.5 232.5 A36 36 0 0 1 1048 258" fill="none" stroke="#86efac" stroke-width="8"/>
+  <g transform="rotate(-90 1012 258)">
+    <line x1="1012" y1="258" x2="1012" y2="230" stroke="#111827" stroke-width="2.5" stroke-linecap="round"/>
+    <animateTransform attributeName="transform" type="rotate" dur="16s" repeatCount="indefinite" values="-90 1012 258;-90 1012 258;62 1012 258;62 1012 258" keyTimes="0;0.46;0.51;1"/>
+  </g>
+  <circle cx="1012" cy="258" r="4" fill="#111827"/>
+  <text x="1012" y="278" class="sm" text-anchor="middle">coverage</text>
+  <text x="1060" y="206" class="sm">high ≥ 75%</text>
+  <text x="1060" y="222" class="sm">medium ≥ 40%</text>
+  <text x="1060" y="238" class="sm">low below</text>
+  <rect x="1060" y="250" width="86" height="22" rx="11" fill="#f5f3ff" stroke="#ddd6fe"/>
+  <g style="font-size:11px;font-weight:800" text-anchor="middle">
+    <text x="1103" y="265" fill="#6b7280">pending<animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="1;0" keyTimes="0;0.465"/></text>
+    <text x="1103" y="265" fill="#dc2626" opacity="0">LOW<animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.465;0.48"/></text>
+    <text x="1103" y="265" fill="#b45309" opacity="0">MEDIUM<animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.48;0.497"/></text>
+    <text x="1103" y="265" fill="#15803d" opacity="0">HIGH<animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.497"/></text>
+  </g>
+
+  <!-- Cost -->
+  <g filter="url(#shadow)">
+    <rect class="card" x="962" y="335" width="196" height="135" rx="12" stroke="#16a34a"/>
+    <rect x="962" y="335" width="196" height="30" rx="12" fill="#16a34a"/><rect x="962" y="351" width="196" height="14" fill="#16a34a"/>
+  </g>
+  <g transform="translate(972,342)" class="ico"><circle cx="8" cy="8" r="7"/><path d="M10.5 5.2C9.8 4.5 8.9 4.3 8 4.3C6.6 4.3 5.6 5 5.6 6.1C5.6 8.6 10.6 7.4 10.6 9.9C10.6 11 9.5 11.7 8 11.7C7 11.7 6 11.4 5.4 10.7M8 3V4.3M8 11.7V13"/></g>
+  <text x="994" y="355" class="ct">Cost estimate</text>
+  <text x="974" y="384" class="sm">requests × replicas × 730 h</text>
+  <g class="tx" opacity="0"><text x="974" y="403">api ×2</text><text x="1146" y="403" text-anchor="end">+22.08</text>
+    <animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.57"/></g>
+  <g class="tx" opacity="0"><text x="974" y="419">cache</text><text x="1146" y="419" text-anchor="end">+4.43</text>
+    <animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.59"/></g>
+  <g class="tx" opacity="0"><text x="974" y="435">node-agent</text><text x="1146" y="435" text-anchor="end">+2.06</text>
+    <animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.61"/></g>
+  <line x1="974" y1="443" x2="1146" y2="443" stroke="#e5e7eb" stroke-width="1.2"/>
+  <text x="974" y="460" class="tx">saving / month</text>
+  <text x="1146" y="461" text-anchor="end" style="font-size:14px;font-weight:800;fill:#9ca3af">…<animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="1;0" keyTimes="0;0.63"/></text>
+  <text x="1146" y="461" text-anchor="end" opacity="0" style="font-size:14px;font-weight:800;fill:#15803d">28.58 USD<animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.63"/></text>
+
+  <!-- Render -->
+  <g filter="url(#shadow)">
+    <rect class="card" x="614" y="520" width="544" height="100" rx="12" stroke="#0891b2"/>
+    <rect x="614" y="520" width="544" height="30" rx="12" fill="#0891b2"/><rect x="614" y="536" width="544" height="14" fill="#0891b2"/>
+  </g>
+  <g transform="translate(624,527)" class="ico"><path d="M3 1H10L13 4V15H3Z"/><path d="M6 7H10M6 10H10"/></g>
+  <text x="646" y="540" class="ct">Render</text>
+  <text x="1146" y="540" class="ch" text-anchor="end">-o table | json | markdown | kustomize | kubectl</text>
+  <g>
+    <rect x="626" y="562" width="94" height="24" rx="6" fill="#ecfeff" stroke="#a5f3fc"/>
+    <rect x="732" y="562" width="94" height="24" rx="6" fill="#ecfeff" stroke="#a5f3fc"/>
+    <rect x="838" y="562" width="94" height="24" rx="6" fill="#ecfeff" stroke="#a5f3fc"/>
+    <rect x="944" y="562" width="94" height="24" rx="6" fill="#ecfeff" stroke="#a5f3fc"/>
+    <rect x="1050" y="562" width="96" height="24" rx="6" fill="#ecfeff" stroke="#a5f3fc"/>
+  </g>
+  <g fill="#0891b2">
+    <rect x="626" y="562" width="94" height="24" rx="6" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.69"/></rect>
+    <rect x="732" y="562" width="94" height="24" rx="6" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.70"/></rect>
+    <rect x="838" y="562" width="94" height="24" rx="6" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.71"/></rect>
+    <rect x="944" y="562" width="94" height="24" rx="6" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.72"/></rect>
+    <rect x="1050" y="562" width="96" height="24" rx="6" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.73"/></rect>
+  </g>
+  <g style="font-size:11.5px;font-weight:700;fill:#155e75" text-anchor="middle">
+    <text x="673" y="578">table</text><text x="779" y="578">json</text><text x="885" y="578">markdown</text><text x="991" y="578">kustomize</text><text x="1098" y="578">kubectl</text>
+  </g>
+  <g style="font-size:11.5px;font-weight:700;fill:#ffffff" text-anchor="middle">
+    <text x="673" y="578" opacity="0">table<animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.69"/></text>
+    <text x="779" y="578" opacity="0">json<animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.70"/></text>
+    <text x="885" y="578" opacity="0">markdown<animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.71"/></text>
+    <text x="991" y="578" opacity="0">kustomize<animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.72"/></text>
+    <text x="1098" y="578" opacity="0">kubectl<animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.73"/></text>
+  </g>
+  <text x="626" y="607" class="sm">Text on stdout for a human or a PR to review. Patches and commands are never applied by the tool.</text>
+
+  <!-- CI gate -->
+  <g filter="url(#shadow)">
+    <rect class="card" x="614" y="670" width="544" height="110" rx="12" stroke="#111827"/>
+    <rect x="614" y="670" width="544" height="30" rx="12" fill="#111827"/><rect x="614" y="686" width="544" height="14" fill="#111827"/>
+  </g>
+  <g transform="translate(624,677)" class="ico"><path d="M8 1L15 8L8 15L1 8Z"/></g>
+  <text x="646" y="690" class="ct">CI gate</text>
+  <text x="1146" y="690" class="ch" text-anchor="end">only containers with ≥ medium confidence count</text>
+  <rect x="622" y="701" width="528" height="24" rx="6" fill="#fff7ed" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.79;0.865"/></rect>
+  <rect x="622" y="741" width="528" height="24" rx="6" fill="#f0fdf4" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.865"/></rect>
+  <text x="630" y="717" class="tb">--fail-over-pct 50</text>
+  <text x="772" y="717" class="tx">5 breaches, e.g. api cpu request over by 95.0%</text>
+  <rect x="1086" y="704" width="56" height="18" rx="9" fill="#ea580c"/><text x="1114" y="717" text-anchor="middle" style="font-size:11px;font-weight:800;fill:#fff">exit 3</text>
+  <text x="630" y="757" class="tb">--fail-over-pct 99.9</text>
+  <text x="772" y="757" class="tx">nothing over the limit</text>
+  <rect x="1086" y="744" width="56" height="18" rx="9" fill="#16a34a"/><text x="1114" y="757" text-anchor="middle" style="font-size:11px;font-weight:800;fill:#fff">exit 0</text>
+
+  <!-- CI job -->
+  <g filter="url(#shadow)">
+    <rect class="card" x="36" y="690" width="218" height="100" rx="12" stroke="#475569"/>
+    <rect x="36" y="690" width="218" height="30" rx="12" fill="#475569"/><rect x="36" y="706" width="218" height="14" fill="#475569"/>
+  </g>
+  <g transform="translate(46,697)" class="ico"><rect x="1" y="2" width="14" height="12" rx="2"/><path d="M4 6L6 8L4 10M8 10H12"/></g>
+  <text x="68" y="710" class="ct">CI job</text>
+  <rect x="48" y="730" width="194" height="24" rx="12" fill="#f3f4f6"/>
+  <rect x="48" y="730" width="194" height="24" rx="12" fill="#ea580c" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.86;0.93"/></rect>
+  <rect x="48" y="730" width="194" height="24" rx="12" fill="#16a34a" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.93"/></rect>
+  <g text-anchor="middle" style="font-size:11.5px;font-weight:800">
+    <text x="145" y="746" fill="#6b7280">waiting for exit code<animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="1;0" keyTimes="0;0.86"/></text>
+    <text x="145" y="746" fill="#ffffff" opacity="0">FAILED · exit 3<animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.86;0.93"/></text>
+    <text x="145" y="746" fill="#ffffff" opacity="0">PASSED · exit 0<animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.93"/></text>
+  </g>
+  <text x="48" y="775" class="sm">-o markdown report for the PR</text>
+
+  <!-- ============ Flow paths ============ -->
+  <path id="p1" class="rd" d="M254 210 H368" marker-end="url(#aRd)"/>
+  <path id="p2" class="rd" d="M254 540 H368" marker-end="url(#aRd)"/>
+  <path id="p3a" class="in" d="M468 265 V313" marker-end="url(#aIn)"/>
+  <path id="p3b" class="in" d="M468 480 V427" marker-end="url(#aIn)"/>
+  <path id="p4" class="in" d="M566 370 H612" marker-end="url(#aIn)"/>
+  <path id="p5" class="in" d="M914 220 H960" marker-end="url(#aIn)"/>
+  <path id="p6" class="in" d="M1060 285 V333" marker-end="url(#aIn)"/>
+  <path id="p7" class="in" d="M1060 470 V518" marker-end="url(#aIn)"/>
+  <path id="p8" class="out" d="M886 620 V668" marker-end="url(#aOut)"/>
+  <path id="pBad" class="bad" d="M614 713 H256" marker-end="url(#aBad)"/>
+  <path id="pOk" class="ok" d="M614 753 H256" marker-end="url(#aOk)"/>
+
+  <!-- Step badges beside the arrows -->
+  <g><circle cx="306" cy="186" r="13" class="badge"/><text x="306" y="186" class="badge-t">1</text><text x="306" y="232" class="lbl" text-anchor="middle">list</text></g>
+  <g><circle cx="306" cy="516" r="13" class="badge"/><text x="306" y="516" class="badge-t">2</text><text x="306" y="562" class="lbl" text-anchor="middle">query_range</text></g>
+  <g><circle cx="494" cy="290" r="13" class="badge"/><text x="494" y="290" class="badge-t">3</text></g>
+  <g><circle cx="494" cy="453" r="13" class="badge"/><text x="494" y="453" class="badge-t">3</text></g>
+  <g><circle cx="590" cy="345" r="13" class="badge"/><text x="590" y="345" class="badge-t">4</text></g>
+  <g><circle cx="938" cy="195" r="13" class="badge"/><text x="938" y="195" class="badge-t">5</text></g>
+  <g><circle cx="1086" cy="310" r="13" class="badge"/><text x="1086" y="310" class="badge-t">6</text></g>
+  <g><circle cx="1086" cy="495" r="13" class="badge"/><text x="1086" y="495" class="badge-t">7</text></g>
+  <g><circle cx="912" cy="645" r="13" class="badge"/><text x="912" y="645" class="badge-t">8</text></g>
+  <text x="380" y="698" style="font-size:11px;font-weight:700;fill:#c2410c">exit 3: threshold breached</text>
+  <text x="380" y="777" style="font-size:11px;font-weight:700;fill:#15803d">exit 0: within thresholds</text>
+
+  <!-- ============ Packets: one shared 16s cycle, each step owns a window ============ -->
+  <circle r="9" fill="url(#gRd)" opacity="0">
+    <animateMotion dur="16s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.0001;0.06;1"><mpath href="#p1"/></animateMotion>
+    <animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="1;0" keyTimes="0;0.06"/>
+  </circle>
+  <circle r="9" fill="url(#gRd)" opacity="0">
+    <animateMotion dur="16s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.06;0.12;1"><mpath href="#p2"/></animateMotion>
+    <animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.06;0.12"/>
+  </circle>
+  <circle r="8" fill="url(#gIn)" opacity="0">
+    <animateMotion dur="16s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.13;0.20;1"><mpath href="#p3a"/></animateMotion>
+    <animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.13;0.20"/>
+  </circle>
+  <circle r="8" fill="url(#gIn)" opacity="0">
+    <animateMotion dur="16s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.13;0.20;1"><mpath href="#p3b"/></animateMotion>
+    <animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.13;0.20"/>
+  </circle>
+  <circle r="8" fill="url(#gIn)" opacity="0">
+    <animateMotion dur="16s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.21;0.27;1"><mpath href="#p4"/></animateMotion>
+    <animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.21;0.27"/>
+  </circle>
+  <circle r="8" fill="url(#gIn)" opacity="0">
+    <animateMotion dur="16s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.41;0.46;1"><mpath href="#p5"/></animateMotion>
+    <animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.41;0.46"/>
+  </circle>
+  <circle r="8" fill="url(#gIn)" opacity="0">
+    <animateMotion dur="16s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.52;0.57;1"><mpath href="#p6"/></animateMotion>
+    <animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.52;0.57"/>
+  </circle>
+  <circle r="8" fill="url(#gIn)" opacity="0">
+    <animateMotion dur="16s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.64;0.69;1"><mpath href="#p7"/></animateMotion>
+    <animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.64;0.69"/>
+  </circle>
+  <circle r="9" fill="url(#gOut)" opacity="0">
+    <animateMotion dur="16s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.74;0.79;1"><mpath href="#p8"/></animateMotion>
+    <animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.74;0.79"/>
+  </circle>
+  <circle r="9" fill="url(#gBad)" opacity="0">
+    <animateMotion dur="16s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.80;0.86;1"><mpath href="#pBad"/></animateMotion>
+    <animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.80;0.86"/>
+  </circle>
+  <circle r="9" fill="url(#gOk)" opacity="0">
+    <animateMotion dur="16s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.87;0.93;1"><mpath href="#pOk"/></animateMotion>
+    <animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.87;0.93"/>
+  </circle>
+
+  <!-- ============ Card pulses on packet arrival ============ -->
+  <g fill="none" stroke-width="3">
+    <rect x="367" y="152" width="202" height="116" rx="14" stroke="#6366f1" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" values="0;0;0.9;0;0" keyTimes="0;0.055;0.065;0.12;1"/></rect>
+    <rect x="367" y="477" width="202" height="126" rx="14" stroke="#6366f1" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" values="0;0;0.9;0;0" keyTimes="0;0.115;0.125;0.18;1"/></rect>
+    <rect x="367" y="312" width="202" height="116" rx="14" stroke="#6366f1" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" values="0;0;0.9;0;0" keyTimes="0;0.195;0.205;0.26;1"/></rect>
+    <rect x="610" y="151" width="308" height="323" rx="15" stroke="#dc2626" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" values="0;0;0.9;0;0" keyTimes="0;0.265;0.275;0.33;1"/></rect>
+    <rect x="959" y="152" width="202" height="136" rx="14" stroke="#7c3aed" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" values="0;0;0.9;0;0" keyTimes="0;0.455;0.465;0.52;1"/></rect>
+    <rect x="959" y="332" width="202" height="141" rx="14" stroke="#16a34a" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" values="0;0;0.9;0;0" keyTimes="0;0.565;0.575;0.63;1"/></rect>
+    <rect x="611" y="517" width="550" height="106" rx="14" stroke="#0891b2" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" values="0;0;0.9;0;0" keyTimes="0;0.685;0.695;0.75;1"/></rect>
+    <rect x="611" y="667" width="550" height="116" rx="14" stroke="#111827" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" values="0;0;0.9;0;0" keyTimes="0;0.785;0.795;0.85;1"/></rect>
+    <rect x="33" y="687" width="224" height="106" rx="14" stroke="#ea580c" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" values="0;0;0.9;0;0" keyTimes="0;0.855;0.865;0.92;1"/></rect>
+    <rect x="33" y="687" width="224" height="106" rx="14" stroke="#16a34a" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" values="0;0;0.9;0;0" keyTimes="0;0.925;0.935;0.99;1"/></rect>
+  </g>
+
+  <!-- ============ End-to-end timeline ============ -->
+  <g transform="translate(60,852)">
+    <text x="-24" y="-24" style="font-size:13px;font-weight:700;fill:#111827">End to end</text>
+    <line x1="0" y1="0" x2="1080" y2="0" stroke="#e5e7eb" stroke-width="6" stroke-linecap="round"/>
+    <line x1="0" y1="0" x2="0" y2="0" stroke="#dc2626" stroke-width="6" stroke-linecap="round">
+      <animate attributeName="x2" dur="16s" repeatCount="indefinite" values="0;154.3;308.6;462.9;617.1;771.4;925.7;1080;1080" keyTimes="0;0.06;0.13;0.21;0.41;0.52;0.64;0.74;1"/>
+    </line>
+    <g fill="#d1d5db">
+      <circle cx="0" cy="0" r="13"/><circle cx="154.3" cy="0" r="13"/><circle cx="308.6" cy="0" r="13"/><circle cx="462.9" cy="0" r="13"/>
+      <circle cx="617.1" cy="0" r="13"/><circle cx="771.4" cy="0" r="13"/><circle cx="925.7" cy="0" r="13"/><circle cx="1080" cy="0" r="13"/>
+    </g>
+    <g class="badge">
+      <circle cx="0" cy="0" r="13"/>
+      <circle cx="154.3" cy="0" r="13" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.06"/></circle>
+      <circle cx="308.6" cy="0" r="13" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.13"/></circle>
+      <circle cx="462.9" cy="0" r="13" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.21"/></circle>
+      <circle cx="617.1" cy="0" r="13" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.41"/></circle>
+      <circle cx="771.4" cy="0" r="13" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.52"/></circle>
+      <circle cx="925.7" cy="0" r="13" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.64"/></circle>
+      <circle cx="1080" cy="0" r="13" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;0.74"/></circle>
+    </g>
+    <text x="0" y="0" class="badge-t">1</text><text x="154.3" y="0" class="badge-t">2</text><text x="308.6" y="0" class="badge-t">3</text><text x="462.9" y="0" class="badge-t">4</text>
+    <text x="617.1" y="0" class="badge-t">5</text><text x="771.4" y="0" class="badge-t">6</text><text x="925.7" y="0" class="badge-t">7</text><text x="1080" y="0" class="badge-t">8</text>
+    <text x="0" y="32" class="tl-t">List workloads</text>
+    <text x="154.3" y="32" class="tl-t">Query usage</text>
+    <text x="308.6" y="32" class="tl-t">Match &amp; pool</text>
+    <text x="462.9" y="32" class="tl-t">Recommend</text>
+    <text x="617.1" y="32" class="tl-t">Confidence</text>
+    <text x="771.4" y="32" class="tl-t">Cost estimate</text>
+    <text x="925.7" y="32" class="tl-t">Render</text>
+    <text x="1080" y="32" class="tl-t">CI gate</text>
+  </g>
+
+  <!-- ============ Legend ============ -->
+  <g transform="translate(40,930)">
+    <rect x="-16" y="-18" width="1152" height="32" rx="8" fill="#f9fafb" stroke="#e5e7eb"/>
+    <line x1="0" y1="-2" x2="36" y2="-2" class="rd" marker-end="url(#aRd)"/><text x="44" y="2" class="legend">API reads</text>
+    <line x1="130" y1="-2" x2="166" y2="-2" class="in" marker-end="url(#aIn)"/><text x="174" y="2" class="legend">Internal step</text>
+    <line x1="280" y1="-2" x2="316" y2="-2" class="out" marker-end="url(#aOut)"/><text x="324" y="2" class="legend">Output</text>
+    <line x1="400" y1="-2" x2="436" y2="-2" class="ok" marker-end="url(#aOk)"/><text x="444" y="2" class="legend">Pass (exit 0)</text>
+    <line x1="548" y1="-2" x2="584" y2="-2" class="bad" marker-end="url(#aBad)"/><text x="592" y="2" class="legend">Breach (exit 3)</text>
+    <line x1="710" y1="-2" x2="740" y2="-2" class="scr" marker-end="url(#aScr)"/><text x="748" y="2" class="legend">Scrape</text>
+    <circle cx="822" cy="-2" r="7" fill="url(#gRd)"/><text x="836" y="2" class="legend">Live packet</text>
+    <text x="1128" y="2" class="foot" text-anchor="end">Built from scratch with sample data</text>
+  </g>
+</svg>
